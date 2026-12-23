@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow"><title>Scala interna sul tavolo</title>
+<script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.1.0/model-viewer.min.js"></script>
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+body{display:flex;flex-direction:column;height:100dvh;background:#c4bbb0;color:#2a2420;font:16px/1.4 system-ui,sans-serif}
+header{padding:14px 18px 6px}h1{font-size:20px;margin:0}#mis{margin:2px 0 0;color:#453c34;font-size:14px}
+model-viewer{flex:1;min-height:0;width:100%;--poster-color:transparent}
+.pan{padding:10px 16px calc(16px + env(safe-area-inset-bottom));background:#fff;display:grid;gap:10px;max-width:620px;width:100%;margin:0 auto;border-radius:16px 16px 0 0}
+.sel{display:flex;gap:6px}.sel button{flex:1;padding:10px 6px;border:1px solid #cfc6ba;border-radius:10px;background:#fff;color:inherit;font:inherit;font-size:14px}
+.sel button[aria-pressed=true]{background:#2a2420;border-color:#2a2420;color:#fff}
+#ar{padding:15px;border:0;border-radius:12px;background:#a8481f;color:#fff;font:600 17px system-ui,sans-serif}
+#nota{margin:0;font-size:13px;color:#6a5f55;text-align:center}[hidden]{display:none!important}
+</style></head><body>
+<header><h1>Scala interna</h1><p id="mis"></p></header>
+<model-viewer id="mv" ar ar-modes="scene-viewer webxr quick-look" ar-scale="fixed" ar-placement="floor" camera-controls touch-action="none"
+ camera-orbit="25deg 68deg auto" shadow-intensity="1" exposure="0.8" tone-mapping="aces" environment-image="neutral" alt="Modello 3D: Scala interna"><span slot="ar-button"></span></model-viewer>
+<div class="pan">
+ <div class="sel" id="sol"></div>
+ <div class="sel" id="modo"><button data-v="tavolo">Sul tavolo, 1:10</button><button data-v="reale">Grandezza reale</button></div>
+ <button id="ar" hidden></button><p id="nota"></p>
+</div>
+<script type="module">
+const S=[{"id": "a", "nome": "Primo gradino a L"}, {"id": "b", "nome": "Primo gradino in diagonale"}],M={"a_tavolo": [26.0, 25.0, 38.8], "a_reale": [195.3, 119.0, 372.7], "b_tavolo": [26.0, 25.0, 38.8], "b_reale": [196.6, 124.0, 372.7]},mv=document.getElementById('mv'),ar=document.getElementById('ar'),nota=document.getElementById('nota');
+let s=S[0].id,m='tavolo';
+const f=x=>String(x).replace('.',',');
+S.forEach(x=>{const b=document.createElement('button');b.dataset.v=x.id;b.textContent=x.nome;sol.append(b)});
+function mostra(){
+ const n=s+'_'+m,d=M[n];mv.src='modelli/'+n+'.glb';mv.iosSrc='modelli/'+n+'.usdz#allowsContentScaling=0';
+ mv.cameraOrbit='25deg 68deg auto';mv.cameraTarget='auto auto auto';
+ document.getElementById('mis').textContent=m=='tavolo'?`Plastico in scala 1:10, ${f(d[0])} × ${f(d[1])} cm, alto ${f(d[2])}`:`Grandezza reale, senza muri: ${f(d[0])} × ${f(d[1])} cm`;
+ ar.textContent=m=='tavolo'?'Vedi sul tavolo':'Vedi nella stanza';
+ document.querySelectorAll('#sol button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v==s));
+ document.querySelectorAll('#modo button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v==m));
+}
+function stato(){const ok=mv.canActivateAR;ar.hidden=!ok;nota.textContent=ok?'Inquadra una superficie ben illuminata e muovi piano il telefono.':'Qui puoi girare il modello. Per vederlo sul tavolo apri la pagina con un telefono che ha la realtà aumentata.'}
+document.getElementById('sol').onclick=e=>{if(e.target.dataset.v){s=e.target.dataset.v;mostra()}};
+document.getElementById('modo').onclick=e=>{if(e.target.dataset.v){m=e.target.dataset.v;mostra()}};
+ar.onclick=()=>mv.activateAR();
+mv.addEventListener('load',stato);
+mv.addEventListener('error',()=>{nota.textContent='Il modello non si è caricato. Controlla la connessione e ricarica la pagina.'});
+mv.addEventListener('ar-status',e=>{if(e.detail.status=='failed')nota.textContent='La realtà aumentata non è partita su questo telefono.'});
+mostra();
+</script></body></html>
