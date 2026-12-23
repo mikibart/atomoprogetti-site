@@ -12,7 +12,7 @@ model-viewer{flex:1;min-height:0;width:100%;--poster-color:transparent}
 .sel{display:flex;gap:6px}.sel button{flex:1;padding:10px 6px;border:1px solid #cfc6ba;border-radius:10px;background:#fff;color:inherit;font:inherit;font-size:14px}
 .sel button[aria-pressed=true]{background:#2a2420;border-color:#2a2420;color:#fff}
 #ar{padding:15px;border:0;border-radius:12px;background:#a8481f;color:#fff;font:600 17px system-ui,sans-serif}
-#aiuto{margin:0;font-size:14px;line-height:2;text-align:center}#aiuto a{color:#a8481f}#nota{margin:0;font-size:13px;color:#6a5f55;text-align:center}[hidden]{display:none!important}
+#aiuto{margin:0;font-size:14px;line-height:2;text-align:center}#aiuto a{color:#a8481f}#diag{margin:0;font:12px/1.4 monospace;color:#453c34;text-align:center;overflow-wrap:anywhere}#nota{margin:0;font-size:13px;color:#6a5f55;text-align:center}[hidden]{display:none!important}
 </style></head><body>
 <header><h1>Scala interna</h1><p id="mis"></p></header>
 <model-viewer id="mv" ar ar-modes="webxr scene-viewer quick-look" ar-scale="fixed" ar-placement="floor" camera-controls touch-action="none"
@@ -22,6 +22,7 @@ model-viewer{flex:1;min-height:0;width:100%;--poster-color:transparent}
  <div class="sel" id="modo"><button data-v="tavolo">Sul tavolo, 1:10</button><button data-v="reale">Grandezza reale</button></div>
  <button id="ar" hidden></button><p id="nota"></p>
  <p id="aiuto" hidden>Non si vede? <a id="visore" href="#">Prova con il visore di Google</a><br><a href="https://play.google.com/store/apps/details?id=com.google.ar.core">Installa o aggiorna Google Play Services per AR</a><span id="chrome"><br><a id="apri" href="#">Apri questa pagina con Chrome</a></span></p>
+ <p id="diag" hidden></p>
 </div>
 <script type="module">
 const S=[{"id": "a", "nome": "Primo gradino a L"}, {"id": "b", "nome": "Primo gradino in diagonale"}],M={"a_tavolo": [26.0, 25.0, 38.8], "a_reale": [195.3, 119.0, 372.7], "b_tavolo": [26.0, 25.0, 38.8], "b_reale": [196.6, 124.0, 372.7]},mv=document.getElementById('mv'),ar=document.getElementById('ar'),nota=document.getElementById('nota');
@@ -39,18 +40,25 @@ function mostra(){
 function stato(){const ok=mv.canActivateAR;ar.hidden=!ok;nota.textContent=ok?'Inquadra una superficie ben illuminata e muovi piano il telefono.':'Qui puoi girare il modello. Per vederlo sul tavolo apri la pagina con un telefono che ha la realtà aumentata.'}
 document.getElementById('sol').onclick=e=>{if(e.target.dataset.v){s=e.target.dataset.v;mostra()}};
 document.getElementById('modo').onclick=e=>{if(e.target.dataset.v){m=e.target.dataset.v;mostra()}};
-ar.onclick=()=>mv.activateAR();
-const UA=navigator.userAgent;
+const UA=navigator.userAgent,DG=document.getElementById('diag'),ev=[];let base='';
+const scrivi=t=>{if(t)ev.push(t);DG.textContent='Diagnosi v3: '+[base,...ev.slice(-4)].join(' | ')};
+for(const k of ['error','warn']){const o=console[k];console[k]=(...a)=>{o.apply(console,a);scrivi(a.map(x=>x&&x.message?x.name+': '+x.message:String(x)).join(' ').slice(0,160))}}
+const samsung=/SamsungBrowser/i.test(UA);
+let xrOk=false;
+(async()=>{let x='assente';if(navigator.xr){try{xrOk=await navigator.xr.isSessionSupported('immersive-ar');x=xrOk?'AR si':'AR no'}catch(e){x='errore '+e.name}}
+ base=(samsung?'Samsung ':'')+((UA.match(/(SamsungBrowser|Chrome)\/(\d+)/)||[])[0]||'altro')+', WebXR '+x;scrivi()})();
+const inChrome=`intent://${location.host}${location.pathname}?v=3#Intent;scheme=https;package=com.android.chrome;end`;
+ar.onclick=()=>{scrivi('tasto premuto');if(samsung&&!xrOk){location.href=inChrome;return}if(/Android/i.test(UA)&&!xrOk){scrivi('apro visore Google');document.getElementById('visore').click();return}mv.activateAR()};
 if(/Android/i.test(UA)){
- document.getElementById('aiuto').hidden=false;
+ document.getElementById('aiuto').hidden=false;DG.hidden=false;
  document.getElementById('chrome').hidden=!/SamsungBrowser|; wv\)|FBAN|FBAV|Instagram|WhatsApp/i.test(UA)&&!!navigator.xr;
  document.getElementById('visore').onclick=e=>{e.preventDefault();
   const f=encodeURIComponent(new URL(mv.src,location.href).href),t=encodeURIComponent(location.href.split('#')[0]);
-  location.href=`intent://arvr.google.com/scene-viewer/1.0?file=${f}&mode=ar_preferred&resizable=false#Intent;scheme=https;package=com.google.ar.core;action=android.intent.action.VIEW;S.browser_fallback_url=${t};end;`};
- document.getElementById('apri').href=`intent://${location.host}${location.pathname}#Intent;scheme=https;package=com.android.chrome;end`;
+  location.href=`intent://arvr.google.com/scene-viewer/1.0?file=${f}&mode=ar_only&resizable=false#Intent;scheme=https;package=com.google.ar.core;action=android.intent.action.VIEW;S.browser_fallback_url=${t};end;`};
+ document.getElementById('apri').href=inChrome;
 }
 let errore=false;mv.addEventListener('load',stato);setInterval(()=>{if(!errore&&mv.canActivateAR===ar.hidden)stato()},500);
 mv.addEventListener('error',()=>{errore=true;nota.textContent='Il modello non si è caricato. Controlla la connessione e ricarica la pagina.'});
-mv.addEventListener('ar-status',e=>{if(e.detail.status=='failed')nota.textContent='La realtà aumentata non è partita. Prova uno dei collegamenti qui sotto.'});
+mv.addEventListener('ar-status',e=>{scrivi('stato '+e.detail.status);if(e.detail.status=='failed')nota.textContent='La realtà aumentata non è partita. Prova uno dei collegamenti qui sotto.'});
 mostra();
 </script></body></html>
